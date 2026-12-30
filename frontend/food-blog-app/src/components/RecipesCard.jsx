@@ -1,23 +1,101 @@
 
-import { useLoaderData } from "react-router-dom";
-import { useState } from "react";
+import { useLoaderData, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
 
 export default function RecipeCards({ limit }) {
   const { recipes } = useLoaderData();
+  const navigate = useNavigate();
+
   const allrecipes = limit
-  ? recipes?.slice(-limit).reverse()
-  : recipes;
+    ? recipes?.slice(-limit).reverse()
+    : recipes;
 
-    const [favourites, setFavourites] = useState([]);
+  const [favourites, setFavourites] = useState([]);
+  const [loadingFav, setLoadingFav] = useState(false);
 
-  const toggleFavourite = (id) => {
-    setFavourites((prev) =>
-      prev.includes(id)
-        ? prev.filter((item) => item !== id)
-        : [...prev, id]
-    );
+  const token = localStorage.getItem("token");
+
+  // Fetch existing favourites
+  useEffect(() => {
+    if (!token) return;
+
+    const getFavourites = async () => {
+      try {
+        const response = await fetch(
+          "http://localhost:5000/favorite",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        const data = await response.json();
+
+        if (response.ok) {
+          const ids = data.favorites.map(
+            (item) => item.recipe._id
+          );
+
+          setFavourites(ids);
+        }
+      } catch (error) {
+        console.log(error);
+      }
+    };
+
+    getFavourites();
+  }, [token]);
+
+  // Add or Remove Favourite
+  const toggleFavourite = async (recipeId) => {
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    if (loadingFav) return;
+
+    setLoadingFav(true);
+
+    try {
+      const isFavourite = favourites.includes(recipeId);
+
+      const response = await fetch(
+        isFavourite
+          ? `http://localhost:5000/favorite/${recipeId}`
+          : "http://localhost:5000/favorite",
+        {
+          method: isFavourite ? "DELETE" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          ...(!isFavourite && {
+            body: JSON.stringify({ recipeId }),
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        console.log(data.message);
+        return;
+      }
+
+      setFavourites((prev) =>
+        isFavourite
+          ? prev.filter((id) => id !== recipeId)
+          : [...prev, recipeId]
+      );
+
+    } catch (error) {
+      console.log(error);
+    } finally {
+      setLoadingFav(false);
+    }
   };
-  console.log(allrecipes);
 
   return (
     <section className="py-16 px-6 bg-white">
@@ -29,20 +107,20 @@ export default function RecipeCards({ limit }) {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
 
-          {
-            allrecipes?.map((recipe, index) => {
-              return (
-                <div
-                  key={index}
-                  className="bg-white rounded-2xl shadow-md overflow-hidden hover:shadow-xl transition"
-                >
-                  <div className="relative">
-                     <img
-                src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd"
-                alt={recipe.title}
-                className="w-full h-52 object-cover"
-              />
-               <button
+          {allrecipes?.map((recipe) => (
+            <div
+              key={recipe._id}
+              className="bg-white rounded-2xl shadow-md overflow-hidden hover:shadow-xl transition"
+            >
+              <div className="relative">
+
+                <img
+                  src={`http://localhost:5000/uploads/${recipe.coverImage}`}
+                  alt={recipe.title}
+                  className="w-full h-52 object-cover"
+                />
+
+                <button
                   onClick={() => toggleFavourite(recipe._id)}
                   className="absolute top-4 right-4 bg-white rounded-full w-11 h-11 flex items-center justify-center shadow-md hover:scale-110 transition"
                 >
@@ -55,46 +133,35 @@ export default function RecipeCards({ limit }) {
                   ></i>
                 </button>
 
-                  </div>
-              
+              </div>
 
-                  <div className="p-6">
-                  
+              <div className="p-6">
 
-                    <h3 className="text-xl font-bold text-gray-900">
-                      {recipe.title}
-                    </h3>
+                <h3 className="text-xl font-bold text-gray-900">
+                  {recipe.title}
+                </h3>
 
-                    <p className="text-sm text-orange-500 font-medium mt-3">
-                      Ingredients
-                    </p>
+                <p className="text-sm text-orange-500 font-medium mt-3">
+                  Ingredients
+                </p>
 
-                    <p className="text-gray-600 text-sm mt-1">
-                      {recipe.ingredients}
-                    </p>
+                <p className="text-gray-600 text-sm mt-1">
+                  {recipe.ingredients}
+                </p>
 
-                  
-                    <p className="text-gray-500 text-sm mt-3 leading-6">
-                   <i class="fa-brands fa-readme text-black"></i>   {recipe.instructions}
-                    </p>
+                <p className="text-gray-500 text-sm mt-3 leading-6">
+                  <i className="fa-brands fa-readme text-black"></i>
+                  {" "}{recipe.instructions}
+                </p>
 
-                    <p className="text-gray-500 text-sm mt-3 leading-6">
-                    <i class="fa-solid fa-clock text-black"></i>  {recipe.time}
-                    </p>
+                <p className="text-gray-500 text-sm mt-3 leading-6">
+                  <i className="fa-solid fa-clock text-black"></i>
+                  {" "}{recipe.time}
+                </p>
 
-                    <div className="flex justify-end mt-5">
-                      <a href="/RecipeDetails">
-                        <button className="bg-orange-500 text-white px-5 py-2 rounded-lg hover:bg-orange-600 transition">
-                          View More →
-                        </button>
-                      </a>
-                    </div>
-
-                  </div>
-                </div>
-              )
-            })
-          }
+              </div>
+            </div>
+          ))}
 
         </div>
       </div>

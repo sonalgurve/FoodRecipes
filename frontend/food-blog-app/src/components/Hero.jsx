@@ -51,9 +51,9 @@ export default function Hero() {
               </p>
             </div>
 
-          <a href="/recipes">
+          <a href="/add-recipe">
             <button className="bg-orange-500 text-white px-6 py-3 rounded-lg hover:bg-orange-600 transition">
-              View Recipe →
+              Share Your Recipe →
             </button>
           </a>
 
